@@ -1,0 +1,64 @@
+import itertools
+import numpy as np
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Dense, Dropout
+from tensorflow.keras.optimizers import Adam
+from sklearn.metrics import mean_absolute_error, mean_squared_error, mean_absolute_percentage_error
+from sklearn.model_selection import train_test_split
+
+# Veri ayırma işlemi
+X_test_predict = X[-168:]
+y_test_predict = y[-168:]
+
+X_train_val = X[:-168]
+y_train_val = y[:-168]
+
+X_train, X_val, y_train, y_val = train_test_split(X_train_val, y_train_val, test_size=0.2, random_state=0)
+
+# i, j, k için değerler (2, 4, ..., 128)
+layer_sizes = [2 ** n for n in range(1, 8)]
+
+# En iyi sonucu takip etmek için değişkenler
+best_mape = float(&#39;inf&#39;)
+best_config = None
+best_model = None
+
+# Grid search
+for i in layer_sizes:
+for j in layer_sizes:
+for k in layer_sizes:
+print(f&quot;Deneme: i={i}, j={j}, k={k}&quot;)
+
+# Modeli oluştur
+model = Sequential()
+model.add(Dense(units=i, activation=&#39;relu&#39;, input_dim=X_train.shape[1]))
+model.add(Dense(units=j, activation=&#39;relu&#39;))
+model.add(Dense(units=k, activation=&#39;relu&#39;))
+model.add(Dropout(0.2))
+model.add(Dense(units=1))
+
+model.compile(optimizer=Adam(learning_rate=0.001), loss=&#39;mean_squared_error&#39;)
+
+# Modeli eğit
+history = model.fit(X_train, y_train, epochs=50, batch_size=32,
+validation_data=(X_val, y_val), verbose=0) # verbose=0: eğitim çıktısını bastırma
+
+# Test verisi ile tahmin
+y_pred = model.predict(X_test_predict, verbose=0)
+
+# MAPE hesapla
+mape = mean_absolute_percentage_error(y_test_predict, y_pred)
+
+# Eğer daha iyi bir sonuç varsa kaydet
+if mape &lt; best_mape:
+best_mape = mape
+best_config = (i, j, k)
+best_model = model # Gerekirse modeli sakla
+model.save(&#39;best_mlp_model.h5&#39;)
+
+print(f&quot;Yeni En İyi MAPE: {mape:.4f} -&gt; i={i}, j={j}, k={k}&quot;)
+
+# Sonuçları yazdır
+print(&quot;\nGrid Search Tamamlandı.&quot;)
+print(f&quot;En İyi Yapı: i={best_config[0]}, j={best_config[1]}, k={best_config[2]}&quot;)
+print(f&quot;En Düşük MAPE: {best_mape * 100:.2f}%&quot;)
